@@ -130,6 +130,24 @@
   .end{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center}
   .end h2{font-size:clamp(56px,10vw,140px);color:var(--yellow)}
   .end p{font-size:clamp(22px,3vw,40px)}
+  .btn-list{min-height:64px;padding:10px 40px;font-size:clamp(20px,2.2vw,28px);border-color:var(--yellow);color:var(--yellow)}
+  button:disabled{opacity:.3;cursor:default}
+  button:disabled:active{transform:none}
+
+  /* 問題の一覧画面 */
+  .list-wrap{flex:1;min-height:0;overflow:hidden}
+  .list-grid{display:grid;gap:6px;height:100%;grid-auto-rows:1fr;font-size:24px}
+  .list-grid .list-item{
+    display:flex;align-items:center;gap:.35em;
+    min-height:0;min-width:0;padding:0 .45em;
+    border-radius:10px;border-width:2px;
+    font-size:inherit;line-height:1.1;
+    white-space:nowrap;overflow:hidden;text-align:left;
+  }
+  .list-item .no{color:var(--chalk-dim);font-size:.7em;min-width:2.1em;text-align:right}
+  .list-item .eq{color:var(--chalk-dim);margin:0 .1em}
+  .list-item .ans{color:var(--yellow)}
+  .list-btns{margin-top:10px}
 
   @media (max-width:760px){
     .app{padding:6px}
@@ -137,6 +155,9 @@
     .stage{flex-direction:column}
     .panel.q,.panel.a{flex:1}
     .progress{min-width:90px;padding:2px 14px}
+    .list-wrap{overflow:auto}
+    .list-grid{height:auto;grid-template-columns:1fr !important;grid-auto-rows:auto;font-size:24px !important}
+    .list-grid .list-item{min-height:52px}
   }
 </style>
 </head>
@@ -258,8 +279,51 @@
       <h2>おわり！</h2>
       <p id="end-msg">20問 おつかれさま</p>
       <div class="start-row">
+        <button class="btn-list" type="button" id="btn-show-list">問題を見る</button>
+      </div>
+      <div class="start-row">
         <button class="btn-start" type="button" id="btn-again">もう一度</button>
         <button type="button" id="btn-end-home" style="min-height:64px;padding:10px 30px">はじめの画面へ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 問題の一覧画面 -->
+  <section class="screen" id="scr-list">
+    <div class="list-wrap">
+      <div class="list-grid" id="list-grid"></div>
+    </div>
+    <div class="ctrl-row list-btns">
+      <button type="button" id="btn-list-end">おわりの画面へ戻る</button>
+      <button class="btn-next" type="button" id="btn-list-again">もう一度</button>
+      <button type="button" id="btn-list-home">はじめの画面へ</button>
+    </div>
+  </section>
+
+  <!-- 解説画面 -->
+  <section class="screen" id="scr-explain">
+    <div class="topbar">
+      <div class="spacer"></div>
+      <div class="progress" id="ex-progress">1 / 20</div>
+      <div class="spacer"></div>
+      <button class="small js-sound" type="button">効果音 オン</button>
+      <button class="small js-fs" type="button">⛶ 全画面</button>
+    </div>
+    <div class="stage">
+      <div class="panel q" id="ex-panel-q">
+        <div class="panel-label">もんだい</div>
+        <div class="expr" id="ex-q"></div>
+      </div>
+      <div class="panel a" id="ex-panel-a">
+        <div class="panel-label">こたえ</div>
+        <div class="expr show" id="ex-a"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="ctrl-row">
+        <button type="button" id="btn-ex-prev">◀ 前の問題</button>
+        <button class="btn-next" type="button" id="btn-ex-next">次の問題 ▶</button>
+        <button type="button" id="btn-ex-list">一覧へ戻る</button>
       </div>
     </div>
   </section>
@@ -389,8 +453,8 @@
   /* ---------- 画面 ---------- */
   var $ = function(id){ return document.getElementById(id); };
   function show(id){
-    ["scr-setup","scr-play","scr-end"].forEach(function(s){ $(s).classList.toggle("active", s === id); });
-    if(id === "scr-play") fitAll();
+    ["scr-setup","scr-play","scr-end","scr-list","scr-explain"].forEach(function(s){ $(s).classList.toggle("active", s === id); });
+    fitAll();
   }
 
   function refreshOptions(){
@@ -458,10 +522,44 @@
     var sw = el.scrollWidth;
     if(sw > w) el.style.fontSize = Math.max(14, size * w / sw) + "px";
   }
+  function isActive(id){ return $(id).classList.contains("active"); }
   function fitAll(){
-    if(!$("scr-play").classList.contains("active")) return;
-    fit($("q-expr"), $("panel-q"));
-    fit($("a-expr"), $("panel-a"));
+    if(isActive("scr-play")){
+      fit($("q-expr"), $("panel-q"));
+      fit($("a-expr"), $("panel-a"));
+    }
+    if(isActive("scr-explain")){
+      fit($("ex-q"), $("ex-panel-q"));
+      fit($("ex-a"), $("ex-panel-a"));
+    }
+    if(isActive("scr-list")) fitList();
+  }
+
+  /* 一覧：問題数に合わせて列の数と文字の大きさを決める */
+  var narrow = window.matchMedia("(max-width:760px)");
+  function listCols(n){
+    if(n <= 10) return 2;
+    if(n <= 20) return 3;
+    if(n <= 30) return 4;
+    return 5;
+  }
+  function fitList(){
+    var grid = $("list-grid");
+    var items = grid.children;
+    if(!items.length) return;
+    if(narrow.matches){ grid.style.fontSize = ""; grid.style.gridTemplateColumns = ""; grid.style.gridTemplateRows = ""; return; }
+    var n = items.length, cols = listCols(n), rows = Math.ceil(n / cols), gap = 6;
+    grid.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+    grid.style.gridTemplateRows = "repeat(" + rows + ", minmax(0, 1fr))";
+    var cellH = (grid.clientHeight - gap*(rows-1)) / rows;
+    var size = Math.max(12, Math.min(cellH * 0.55, 64));
+    grid.style.fontSize = size + "px";
+    var worst = 1;
+    for(var i=0; i<items.length; i++){
+      var it = items[i], r = it.scrollWidth / it.clientWidth;
+      if(r > worst) worst = r;
+    }
+    if(worst > 1) grid.style.fontSize = Math.max(12, size / worst / 1.03) + "px";
   }
   window.addEventListener("resize", fitAll);
 
@@ -527,6 +625,47 @@
   function home(){ st.running = false; show("scr-setup"); }
   $("btn-home").addEventListener("click", home);
   $("btn-end-home").addEventListener("click", home);
+
+  /* ---------- 問題の一覧 ---------- */
+  function showList(){
+    var html = "";
+    st.list.forEach(function(p, i){
+      html += '<button type="button" class="list-item" data-i="' + i + '" aria-label="' +
+        (i+1) + "番 " + problemText(p) + " ＝ " + answerText(p.ans) + '">' +
+        '<span class="no">' + (i+1) + '.</span>' +
+        '<span class="pq">' + problemHTML(p) + '</span>' +
+        '<span class="eq">＝</span>' +
+        '<span class="ans">' + answerHTML(p.ans) + '</span></button>';
+    });
+    $("list-grid").innerHTML = html;
+    show("scr-list");
+  }
+  $("list-grid").addEventListener("click", function(e){
+    var b = e.target.closest(".list-item"); if(!b) return;
+    showExplain(Number(b.getAttribute("data-i")));
+  });
+  $("btn-show-list").addEventListener("click", showList);
+  $("btn-list-end").addEventListener("click", function(){ show("scr-end"); });
+  $("btn-list-again").addEventListener("click", startGame);
+  $("btn-list-home").addEventListener("click", home);
+
+  /* ---------- 解説画面 ---------- */
+  var exIdx = 0;
+  function showExplain(i){
+    exIdx = i;
+    var p = st.list[i];
+    $("ex-progress").textContent = (i+1) + " / " + st.list.length;
+    $("ex-q").innerHTML = problemHTML(p);
+    $("ex-q").setAttribute("aria-label", problemText(p));
+    $("ex-a").innerHTML = answerHTML(p.ans);
+    $("ex-a").setAttribute("aria-label", answerText(p.ans));
+    $("btn-ex-prev").disabled = i <= 0;
+    $("btn-ex-next").disabled = i >= st.list.length-1;
+    show("scr-explain");
+  }
+  $("btn-ex-prev").addEventListener("click", function(){ if(exIdx > 0) showExplain(exIdx-1); });
+  $("btn-ex-next").addEventListener("click", function(){ if(exIdx < st.list.length-1) showExplain(exIdx+1); });
+  $("btn-ex-list").addEventListener("click", function(){ show("scr-list"); });
 
   refreshOptions();
   refreshFs();
