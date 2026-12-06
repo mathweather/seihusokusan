@@ -90,6 +90,7 @@
   .opts{display:flex;flex-wrap:wrap;gap:8px}
   .opts button{flex:1 1 0;min-width:64px}
   .setup .opts.kind button{min-width:110px;min-height:60px;font-size:clamp(18px,2vw,26px)}
+  .estimate{text-align:center;font-size:clamp(16px,1.7vw,22px);color:var(--chalk-dim);margin-top:-6px}
   .start-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:6px}
 
   /* 出題画面 */
@@ -110,8 +111,9 @@
   .paused-badge{position:absolute;top:8px;right:14px;font-size:clamp(14px,1.4vw,20px);color:var(--pink);display:none}
   .paused-badge.show{display:block}
   .expr{white-space:nowrap;font-weight:700;line-height:1;display:inline-block;padding:0 .2em}
-  .panel.a .expr{color:var(--yellow);opacity:0;transition:opacity .25s}
-  .panel.a .expr.show{opacity:1}
+  /* 答えは出すときだけふわっと。消すときは一瞬で（次の答えが残像のように見えないように） */
+  .panel.a .expr{color:var(--yellow);opacity:0;transition:none}
+  .panel.a .expr.show{opacity:1;transition:opacity .25s}
   /* 太いマイナス記号 */
   .mi{display:inline-block;width:.52em;height:.12em;background:currentColor;border-radius:.05em;vertical-align:.29em;margin:0 .05em}
   .op{margin:0 .12em}
@@ -196,6 +198,15 @@
         </div>
       </div>
       <div class="row">
+        <div class="row-label">問題表示時間（1問を出しておく時間）</div>
+        <div class="opts" data-key="dSec">
+          <button type="button" data-val="4">4秒</button>
+          <button type="button" data-val="3">3秒</button>
+          <button type="button" data-val="2">2秒</button>
+          <button type="button" data-val="1.5">1.5秒</button>
+        </div>
+      </div>
+      <div class="row">
         <div class="row-label">答えが出るまで</div>
         <div class="opts" data-key="qSec">
           <button type="button" data-val="2">2秒</button>
@@ -204,13 +215,7 @@
           <button type="button" data-val="0.6">0.6秒</button>
         </div>
       </div>
-      <div class="row">
-        <div class="row-label">答えを見せる時間</div>
-        <div class="opts" data-key="aSec">
-          <button type="button" data-val="2">2秒</button>
-          <button type="button" data-val="1">1秒</button>
-        </div>
-      </div>
+      <div class="estimate" id="estimate"></div>
       <div class="start-row">
         <button class="btn-start" type="button" id="btn-start">▶ スタート</button>
       </div>
@@ -241,19 +246,21 @@
     <div class="controls">
       <div class="ctrl-row">
         <div class="sec-group">
+          <span class="lab">問題表示</span>
+          <div class="opts" data-key="dSec">
+            <button class="small" type="button" data-val="4">4秒</button>
+            <button class="small" type="button" data-val="3">3秒</button>
+            <button class="small" type="button" data-val="2">2秒</button>
+            <button class="small" type="button" data-val="1.5">1.5秒</button>
+          </div>
+        </div>
+        <div class="sec-group">
           <span class="lab">答えまで</span>
           <div class="opts" data-key="qSec">
             <button class="small" type="button" data-val="2">2秒</button>
             <button class="small" type="button" data-val="1">1秒</button>
             <button class="small" type="button" data-val="0.8">0.8秒</button>
             <button class="small" type="button" data-val="0.6">0.6秒</button>
-          </div>
-        </div>
-        <div class="sec-group">
-          <span class="lab">答えを見せる</span>
-          <div class="opts" data-key="aSec">
-            <button class="small" type="button" data-val="2">2秒</button>
-            <button class="small" type="button" data-val="1">1秒</button>
           </div>
         </div>
       </div>
@@ -337,9 +344,9 @@
 
   /* ---------- 設定の保存 ---------- */
   var STORE_KEY = "seihusokusan-settings-v1";
-  var DEFAULTS = { kind:"mix", count:20, qSec:2, aSec:2, sound:true };
+  var DEFAULTS = { kind:"mix", count:20, dSec:3, qSec:1, sound:true };
   var KIND_NAME = { add:"たし算", sub:"ひき算", mul:"かけ算", div:"わり算", mix:"全部まぜる" };
-  var ALLOWED = { kind:["add","sub","mul","div","mix"], count:[10,20,30,40,50], qSec:[2,1,0.8,0.6], aSec:[2,1] };
+  var ALLOWED = { kind:["add","sub","mul","div","mix"], count:[10,20,30,40,50], dSec:[4,3,2,1.5], qSec:[2,1,0.8,0.6] };
 
   function loadSettings(){
     var s = Object.assign({}, DEFAULTS);
@@ -468,6 +475,15 @@
       b.textContent = settings.sound ? "効果音 オン" : "効果音 オフ";
       b.classList.toggle("on", settings.sound);
     });
+    $("estimate").textContent = estimateText(settings.count, settings.dSec);
+  }
+
+  /* 1回にかかる時間（例：20問 × 3秒 ＝ 約1分） */
+  function estimateText(count, dSec){
+    var total = Math.round(count * dSec);
+    var m = Math.floor(total / 60), s = total % 60;
+    var t = m === 0 ? s + "秒" : m + "分" + (s ? s + "秒" : "");
+    return count + "問 × " + dSec + "秒 ＝ 約" + t;
   }
 
   document.querySelectorAll(".opts[data-key]").forEach(function(box){
@@ -584,8 +600,12 @@
     st.idx = i; st.phase = "q"; st.elapsed = 0;
     render();
   }
+  /* 答えを出す時刻（秒）。答えまでが表示時間以上なら、切り替わる0.5秒前に出す */
+  function revealAt(){
+    return settings.qSec < settings.dSec ? settings.qSec : settings.dSec - 0.5;
+  }
   function reveal(){
-    st.phase = "a"; st.elapsed = 0;
+    st.phase = "a";
     $("a-expr").classList.add("show");
     beep();
   }
@@ -612,8 +632,8 @@
     lastTick = now;
     if(!st.running || st.paused) return;
     st.elapsed += Math.min(dt, 500);
-    if(st.phase === "q" && st.elapsed >= settings.qSec*1000) reveal();
-    else if(st.phase === "a" && st.elapsed >= settings.aSec*1000) next();
+    if(st.phase === "q"){ if(st.elapsed >= revealAt()*1000) reveal(); }
+    else if(st.elapsed >= settings.dSec*1000) next();
   }, 50);
 
   $("btn-start").addEventListener("click", startGame);
