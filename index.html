@@ -588,9 +588,7 @@
     $("progress").textContent = (st.idx+1) + " / " + st.list.length;
     $("q-expr").innerHTML = problemHTML(p);
     $("q-expr").setAttribute("aria-label", problemText(p));
-    $("a-expr").innerHTML = answerHTML(p.ans);
-    $("a-expr").setAttribute("aria-label", answerText(p.ans));
-    $("a-expr").classList.toggle("show", st.phase === "a");
+    setAnswer(st.phase === "a");
     $("btn-pause").textContent = st.paused ? "▶ 再開" : "⏸ 一時停止";
     $("btn-pause").classList.toggle("paused", st.paused);
     $("paused-badge").classList.toggle("show", st.paused);
@@ -604,9 +602,23 @@
   function revealAt(){
     return settings.qSec < settings.dSec ? settings.qSec : settings.dSec - 0.5;
   }
+  /* 答えの文字は、出す瞬間まで画面に入れない（切り替わりの瞬間に答えが見えないように） */
+  function setAnswer(visible){
+    var el = $("a-expr"), p = st.list[st.idx];
+    if(visible){
+      el.innerHTML = answerHTML(p.ans);
+      el.setAttribute("aria-label", answerText(p.ans));
+      if($("scr-play").classList.contains("active")) fit(el, $("panel-a"));
+      el.classList.add("show");
+    }else{
+      el.classList.remove("show");
+      el.innerHTML = "";
+      el.removeAttribute("aria-label");
+    }
+  }
   function reveal(){
     st.phase = "a";
-    $("a-expr").classList.add("show");
+    setAnswer(true);
     beep();
   }
   function next(){
