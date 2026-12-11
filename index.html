@@ -172,8 +172,13 @@
     .estimate{margin-top:0;font-size:14px}
     .start-row .btn-start{width:100%;min-height:56px;font-size:22px;padding:6px}
 
-    .stage{flex-direction:column;gap:8px;margin:8px 0}
-    .panel.q,.panel.a{flex:1}
+    .stage{flex-direction:column;gap:8px;margin:8px 0;min-height:180px}
+    /* 枠は画面の高さに合わせて縮む（下のボタンの上にはみ出さない） */
+    .panel{min-height:0}
+    .panel.q,.panel.a{flex:1 1 0}
+    .panel-label,.paused-badge{top:4px;font-size:12px}
+    .panel-label{left:10px}
+    .paused-badge{right:10px}
     .controls{gap:6px}
     .ctrl-row{gap:6px}
     .controls button{min-height:44px;font-size:15px;padding:4px 6px}
@@ -189,6 +194,18 @@
     .list-grid{height:auto;grid-template-columns:1fr !important;grid-auto-rows:auto;font-size:24px !important}
     .list-grid .list-item{min-height:52px}
     .list-btns button{min-height:48px;font-size:15px}
+  }
+  /* 高さが低いスマホ（iPhone の Safari でアドレスバーが出ているときなど） */
+  @media (max-width:760px) and (max-height:640px){
+    .board{padding:8px}
+    .topbar button.small,a.home{min-height:36px}
+    .progress{font-size:20px}
+    .stage{gap:6px;margin:6px 0}
+    .controls button{min-height:40px;font-size:14px}
+    .setup{gap:6px;padding:4px 0}
+    .setup .opts button{min-height:40px}
+    .setup .opts.kind button{min-height:42px;font-size:16px}
+    .start-row .btn-start{min-height:50px}
   }
 </style>
 </head>
@@ -560,9 +577,12 @@
 
   /* ---------- 文字の大きさを枠に合わせる ---------- */
   function fit(el, panel){
-    var w = panel.clientWidth - 24, h = panel.clientHeight - 50;
+    // 「もんだい」「こたえ」の小さな見出しに重ならない高さまで、文字を大きくする
+    var lab = panel.querySelector(".panel-label");
+    var lb = lab ? lab.offsetTop + lab.offsetHeight : 25;
+    var w = panel.clientWidth - 24, h = panel.clientHeight - 2*lb;
     if(w <= 0 || h <= 0) return;
-    var size = Math.min(h * 0.8, 260);
+    var size = Math.min(h, 260);
     el.style.fontSize = size + "px";
     var sw = el.scrollWidth;
     if(sw > w) el.style.fontSize = Math.max(14, size * w / sw) + "px";
