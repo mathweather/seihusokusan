@@ -207,6 +207,50 @@
     .setup .opts.kind button{min-height:42px;font-size:16px}
     .start-row .btn-start{min-height:50px}
   }
+  /* スマホを横にしたとき：問題と答えを左右に並べて大きく見せる */
+  @media (orientation:landscape) and (max-height:500px){
+    .app{padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+    .board{padding:6px 10px}
+    .topbar{gap:6px;flex-wrap:nowrap}
+    .topbar button.small,a.home{min-height:34px;padding:2px 10px;font-size:13px}
+    #scr-setup .title{order:0;flex-basis:auto;text-align:left;font-size:20px}
+    #play-mode{display:none}
+    .progress{font-size:20px;min-width:80px;padding:1px 12px}
+
+    .stage{flex-direction:row;gap:8px;margin:6px 0;min-height:0}
+    .panel{min-height:0}
+    .panel.q{flex:2 1 0}
+    .panel.a{flex:1 1 0}
+    .panel-label{top:4px;left:10px;font-size:12px}
+
+    .controls{gap:6px}
+    .ctrl-row{gap:6px;flex-wrap:nowrap}
+    .controls button{min-height:38px;font-size:14px;padding:2px 8px;white-space:nowrap}
+
+    /* はじめの画面：見出しをボタンの左に置き、目安とスタートを1行にして、スクロールなしで収める */
+    .setup{display:grid;grid-template-columns:1fr auto;align-content:center;gap:6px 10px;padding:4px 0;max-width:none}
+    .setup .row{grid-column:1 / -1;flex-direction:row;align-items:center;gap:8px}
+    .row-label{flex:0 0 6em;font-size:13px;line-height:1.2}
+    .row-label .note{display:none}
+    .setup .row .opts{flex:1}
+    .opts{gap:6px;flex-wrap:nowrap}
+    .opts button,.setup .opts button,.setup .opts.kind button{flex:1 1 0;min-width:0;min-height:38px;padding:2px 4px;font-size:min(15px,2.4vw);white-space:nowrap}
+    .estimate{margin-top:0;font-size:14px;align-self:center;text-align:left}
+    .setup .start-row{margin-top:0}
+    .start-row .btn-start{min-height:44px;font-size:20px;padding:4px 40px}
+
+    .end{gap:10px}
+    .end h2{font-size:56px}
+    .end p{font-size:20px}
+    .end .start-row{width:100%;flex-wrap:nowrap}
+    .end .start-row button{flex:1 1 0;min-height:46px !important;padding:4px 8px !important;font-size:16px;white-space:nowrap}
+
+    .list-wrap{overflow:auto}
+    .list-grid{height:auto;grid-template-columns:repeat(2,minmax(0,1fr)) !important;grid-template-rows:none !important;grid-auto-rows:auto;font-size:20px !important}
+    .list-grid .list-item{min-height:44px}
+    .list-btns{margin-top:6px;flex-wrap:nowrap}
+    .list-btns button{min-height:40px;font-size:14px;white-space:nowrap}
+  }
 </style>
 </head>
 <body>
@@ -244,7 +288,7 @@
         </div>
       </div>
       <div class="row">
-        <div class="row-label">問題表示時間（1問を出しておく時間）</div>
+        <div class="row-label">問題表示時間<span class="note">（1問を出しておく時間）</span></div>
         <div class="opts" data-key="dSec">
           <button type="button" data-val="4">4秒</button>
           <button type="button" data-val="3">3秒</button>
@@ -395,7 +439,13 @@
   function oneDigit(){ return sgn()*rint(1,9); }            // ±1〜9
   function num(){ return sgn()*(Math.random() < 0.1 ? rint(10,20) : rint(1,9)); } // ときどき2けた
 
+  /* 答えが3けた（100以上・−100以下）になる問題は出さない。なったら作り直す */
   function makeRaw(op){
+    var p;
+    do{ p = makeRawOnce(op); }while(Math.abs(p.ans) >= 100);
+    return p;
+  }
+  function makeRawOnce(op){
     var zero = Math.random() < 0.08; // ときどき答えが0
     var a, b;
     if(op === "add"){ a = num(); b = zero ? -a : num(); }
@@ -577,7 +627,8 @@
   }
 
   /* 一覧：問題数に合わせて列の数と文字の大きさを決める */
-  var narrow = window.matchMedia("(max-width:760px)");
+  // スマホ（縦向き・横向き）では、一覧は1画面に収めず、下に動かして見る
+  var narrow = window.matchMedia("(max-width:760px), (orientation:landscape) and (max-height:500px)");
   function listCols(n){
     if(n <= 10) return 2;
     if(n <= 20) return 3;
