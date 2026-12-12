@@ -514,18 +514,50 @@
     }catch(e){ audioCtx = null; }
   }
   document.addEventListener("pointerdown", unlockAudio, { once:false, passive:true });
+  function soundReady(){
+    if(!settings.sound || !audioCtx) return false;
+    if(audioCtx.state === "suspended") audioCtx.resume();
+    return true;
+  }
+  /* 1つの音を鳴らす（高さ・始まり・長さ・音色・大きさ） */
+  function tone(freq, start, dur, type, vol){
+    var t = audioCtx.currentTime + start;
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t+dur+0.02);
+  }
+  /* 答えが出るとき：キラーン（高い音が4つ上がっていく） */
   function beep(){
-    if(!settings.sound || !audioCtx) return;
+    if(!soundReady()) return;
     try{
-      if(audioCtx.state === "suspended") audioCtx.resume();
-      var t = audioCtx.currentTime;
-      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = "sine"; o.frequency.value = 880;
+      [1047,1319,1568,2093].forEach(function(f,i){ tone(f, i*0.05, 0.35, "triangle", 0.18); });
+      tone(2637, 0.22, 0.5, "sine", 0.12);
+    }catch(e){}
+  }
+  /* 問題が出るとき：シュッ（ざっという音を、低い所から高い所へ動かす） */
+  var noiseBuf = null;
+  function whoosh(){
+    if(!soundReady()) return;
+    try{
+      var d = 0.22, t = audioCtx.currentTime;
+      if(!noiseBuf){
+        noiseBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate*d), audioCtx.sampleRate);
+        var x = noiseBuf.getChannelData(0);
+        for(var i=0; i<x.length; i++) x[i] = Math.random()*2-1;
+      }
+      var s = audioCtx.createBufferSource(); s.buffer = noiseBuf;
+      var f = audioCtx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.5;
+      f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(5000, t+d);
+      var g = audioCtx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.25, t+0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t+0.18);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(t); o.stop(t+0.2);
+      g.gain.exponentialRampToValueAtTime(0.35, t+d*0.6);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+d);
+      s.connect(f); f.connect(g); g.connect(audioCtx.destination);
+      s.start(t);
     }catch(e){}
   }
 
@@ -670,6 +702,7 @@
   function goTo(i){
     st.idx = i; st.phase = "q"; st.elapsed = 0;
     render();
+    whoosh();
   }
   /* 答えを出す時刻（秒）。答えまでが表示時間以上なら、切り替わる0.5秒前に出す */
   function revealAt(){
