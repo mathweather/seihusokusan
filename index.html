@@ -281,7 +281,6 @@
     <div class="stage">
       <div class="panel q" id="panel-q">
         <div class="panel-label">もんだい</div>
-        <div class="paused-badge" id="paused-badge">一時停止中</div>
         <div class="expr" id="q-expr"></div>
       </div>
       <div class="panel a" id="panel-a">
@@ -291,9 +290,6 @@
     </div>
     <div class="controls">
       <div class="ctrl-row">
-        <button class="btn-pause" type="button" id="btn-pause">⏸ 一時停止</button>
-        <button type="button" id="btn-prev">◀ 戻る</button>
-        <button class="btn-next" type="button" id="btn-next">次へ ▶</button>
         <button type="button" id="btn-restart">↺ 最初から</button>
         <button type="button" id="btn-home">はじめの画面へ</button>
       </div>
@@ -618,9 +614,6 @@
     $("q-expr").innerHTML = problemHTML(p);
     $("q-expr").setAttribute("aria-label", problemText(p));
     setAnswer(st.phase === "a");
-    $("btn-pause").textContent = st.paused ? "▶ 再開" : "⏸ 一時停止";
-    $("btn-pause").classList.toggle("paused", st.paused);
-    $("paused-badge").classList.toggle("show", st.paused);
     fitAll();
   }
   function goTo(i){
@@ -679,9 +672,6 @@
 
   $("btn-start").addEventListener("click", startGame);
   $("btn-again").addEventListener("click", startGame);
-  $("btn-pause").addEventListener("click", function(){ st.paused = !st.paused; render(); });
-  $("btn-prev").addEventListener("click", function(){ goTo(Math.max(0, st.idx-1)); });
-  $("btn-next").addEventListener("click", next);
   $("btn-restart").addEventListener("click", function(){ st.paused = false; st.running = true; goTo(0); });
   function home(){ st.running = false; show("scr-setup"); }
   $("btn-home").addEventListener("click", home);
